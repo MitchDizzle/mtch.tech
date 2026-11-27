@@ -1,4 +1,4 @@
-// Guards the folders other repos upload into (mtch.tech/<folder>/).
+// Guards the games' folders (mtch.tech/<folder>/).
 //
 // Every game in src/_data/games.json with a "hosted" repo lives in its own
 // folder that this site's deploy must never touch. The FTP upload only
@@ -7,7 +7,7 @@
 // does, and if a hosted folder is missing from HOSTED_GAME in src/.htaccess
 // (returning players would keep an old build for a year).
 //
-// Run after the build: node tools/check-hosted.js
+// Run after the build: node tools/check-hosted.js (docs/hosting-other-repos.md)
 const fs = require('fs');
 const path = require('path');
 

@@ -16,6 +16,14 @@ on:
       - '*.md'
       - 'docs/**'
       - 'stream-control/**'
+  # "Run workflow" on the Actions tab. Name a game's folder (conduit) to
+  # upload just that game from its repo; leave it empty for everything.
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Only this game's folder (e.g. conduit). Empty: the site and every game."
+        required: false
+        default: ''
 
 # One deploy at a time. A push runs once, for its newest commit, however many
 # commits it carries. Pushes close together queue rather than overlap on the
@@ -28,6 +36,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    if: inputs.game == '' || inputs.game == null
     runs-on: ubuntu-latest
 
     # The subdomain's folder on the host, for the forward step at the end.
@@ -57,11 +66,11 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Other repos upload into their own folders here (the games with a
-      # "hosted" repo in src/_data/games.json). The upload below only deletes
-      # files it put there itself, so those folders are safe as long as this
-      # site never builds a page at the same path. This stops the deploy if it
-      # does. docs/hosting-other-repos.md has the whole setup.
+      # Games live in their own folders here (the "hosted" entries in
+      # src/_data/games.json; the jobs at the bottom upload them). The upload
+      # below only deletes files it put there itself, so those folders are
+      # safe as long as this site never builds a page at the same path. This
+      # stops the deploy if it does. docs/hosting-other-repos.md has the setup.
       - name: Keep out of the hosted folders
         run: node tools/check-hosted.js
 
@@ -86,3 +95,70 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ env.FTP_ITDUNGEON_DIR }}
           local-dir: ./forwards/itdungeon/
+
+  # Games in their own repos (src/_data/games.json entries with "hosted" and
+  # "deploy") are uploaded from here, with this repo's FTP secrets, so the
+  # game repos need none. Each goes into its own folder (its url), with its
+  # own sync list, so it never touches the site or another game. Only public
+  # repos can be fetched; a private one is skipped with a notice.
+  # docs/hosting-other-repos.md has the setup.
+  list-games:
+    runs-on: ubuntu-latest
+    outputs:
+      games: ${{ steps.list.outputs.games }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: src/_data/games.json
+          sparse-checkout-cone-mode: false
+      - id: list
+        env:
+          ONLY: ${{ inputs.game }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e '
+            const { games } = require("./src/_data/games.json");
+            const only = process.env.ONLY || "";
+            const out = games
+              .filter((g) => g.hosted && g.deploy)
+              .map((g) => ({ repo: g.hosted, folder: g.url.replace(/^\/|\/$/g, ""), dir: g.deploy }))
+              .filter((g) => !only || g.folder === only);
+            if (only && !out.length) { console.log(`::error::No game with folder "${only}" and a deploy entry`); process.exit(1); }
+            require("fs").writeFileSync("games.json", JSON.stringify(out));
+          '
+          ok='[]'
+          for row in $(jq -c '.[]' games.json); do
+            repo=$(jq -r .repo <<<"$row")
+            if gh api "repos/$repo" --silent 2>/dev/null; then
+              ok=$(jq -c --argjson r "$row" '. + [$r]' <<<"$ok")
+            else
+              echo "::notice::$repo is private (or missing), so it wasn't uploaded. Make it public to deploy it from here."
+            fi
+          done
+          echo "games=$ok" >> "$GITHUB_OUTPUT"
+          echo "$ok"
+
+  deploy-games:
+    needs: list-games
+    if: needs.list-games.outputs.games != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.list-games.outputs.games) }}
+    name: deploy /${{ matrix.game.folder }}/
+    steps:
+      # Only files are copied: nothing from the game repo runs here.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.game.repo }}
+          path: game
+
+      - name: Upload to /${{ matrix.game.folder }}/
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}${{ matrix.game.folder }}/
+          local-dir: ./game/${{ matrix.game.dir }}

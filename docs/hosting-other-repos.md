@@ -1,43 +1,56 @@
 # Hosting other repos in folders of mtch.tech
 
-Games and small apps live in their own repos and deploy themselves into a
-folder here: `mtch.tech/itdungeon/`, `mtch.tech/conduit/`. This page is the
-setup for a new one, and why the site's own deploy can't wipe them.
+Games and small apps live in their own repos and are played from a folder
+here: `mtch.tech/itdungeon/`, `mtch.tech/conduit/`. This page is how they get
+uploaded, how to add one, and why the site's own deploy can't wipe them.
 
-## Why every repo still has its own secrets
+## The FTP keys stay in this repo only
 
-GitHub has no account-wide secrets for Actions. Organization secrets exist,
-but on the free plan they don't reach private repos, and it would mean moving
-the repos into an organization. Reusable workflows don't help either: the
-secrets always come from the repo that runs them.
+GitHub has no account-wide secrets for Actions, and organization secrets
+don't reach private repos on the free plan. So rather than copy the keys into
+every game repo, this repo uploads the games itself. Its workflow already has
+the keys; the game repos have none.
 
-So each repo gets its own copy, and the copying is one command:
+Each game is one entry in `src/_data/games.json`:
 
-- The real values live in one file in your user profile, `~\.mtch\ftp.env`,
-  never in a repo.
-- `tools/connect-repo.ps1 <owner/repo>` sends that file to the repo as
-  secrets (`gh secret set -f`). Nothing is printed.
-- Which folder a repo deploys to isn't a secret. It's written in that repo's
-  workflow, after the shared root: `server-dir: ${{ secrets.FTP_MTCH_DIR }}conduit/`.
+```json
+{
+  "title": "Conduit",
+  "url": "/conduit/",
+  "hosted": "MitchDizzle/Conduit",
+  "deploy": "public/"
+}
+```
 
-After an FTP password change: update the file, then
-`tools/connect-repo.ps1 -All` (every `hosted` repo in `src/_data/games.json`),
-and update this repo's own `FTP_PASSWORD` secret.
+- `url` is the folder here.
+- `hosted` is the game's repo. It has to be public: this workflow can't read
+  private repos, and skips them with a notice.
+- `deploy` is the folder in that repo that gets uploaded, ending in `/`. Only
+  files are copied; nothing from the game repo runs here. A game without
+  `deploy` (IT Dungeon) is uploaded some other way.
 
-| Secret | Value |
-| --- | --- |
-| `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` | The same login this repo uses |
-| `FTP_MTCH_DIR` | mtch.tech's folder on the server, ending in `/` (this repo's `FTP_SERVER_DIR`) |
+## When a game goes up
+
+- **Every deploy of this site** uploads every game too. The upload only
+  sends files that changed, so an unchanged game costs a few seconds.
+- **By hand:** the Actions tab, "Build and Deploy", Run workflow. Type a
+  game's folder (`conduit`) to upload just that game; leave it empty for the
+  site and every game. Or from a terminal:
+  `gh workflow run deploy.yml -R MitchDizzle/mtch.tech -f game=conduit`
+
+A push to a game repo doesn't upload anything by itself: that would need a
+key in the game repo.
 
 ## Adding a new one
 
-1. In the new repo, copy `.github/workflows/deploy.yml` from
-   [MitchDizzle/Conduit](https://github.com/MitchDizzle/Conduit) and change
-   `FOLDER` (and `local-dir` if the build lands somewhere else).
-2. `.\tools\connect-repo.ps1 MitchDizzle/<repo>` from this repo.
-3. Here: add the game to `src/_data/games.json` with `"hosted": "MitchDizzle/<repo>"`,
-   and a `SetEnvIf Request_URI "^/<folder>/" HOSTED_GAME` line to `src/.htaccess`.
-4. Push the new repo. Its own deploy uploads the folder.
+1. Make the game's repo public, with the playable files in one folder.
+2. Add its entry to `src/_data/games.json`, as above.
+3. Add a `SetEnvIf Request_URI "^/<folder>/" HOSTED_GAME` line to
+   `src/.htaccess`, so returning players get new uploads instead of a
+   year-old cache.
+4. Push. The deploy uploads the site and the new game.
+
+`tools/check-hosted.js` stops the deploy if step 3 is missing.
 
 ## Why this site's deploy doesn't wipe the folders
 
@@ -45,18 +58,18 @@ The FTP upload (SamKirkland/FTP-Deploy-Action) keeps a list of what it
 uploaded, `.ftp-deploy-sync-state.json`, in the folder it deploys to. Each
 deploy compares the new build with that list: it uploads what changed and
 deletes only files on the list that aren't in the build any more. Files it
-never uploaded (another repo's folder) are never on its list. That's how
+never uploaded (a game's folder) are never on its list. That's how
 `/itdungeon/`, uploaded by hand on 2026-11-15, survived this site's deploys
 after it.
 
-Each hosted repo keeps its own list inside its own folder, so the repos don't
-touch each other either.
+Each game is uploaded into its own folder with its own list, so the games
+don't touch each other or the site either.
 
 Two ways it could still go wrong, and what stops them:
 
-- **This site builds a page at a hosted folder's path.** The upload would
-  then write over the game's files. `tools/check-hosted.js` runs after the
-  build and stops the deploy if `_site/` has any hosted folder.
+- **The site builds a page at a game's path.** The site upload would then
+  write over the game's files. `tools/check-hosted.js` runs after the build
+  and stops the deploy if `_site/` has any hosted folder.
 - **Someone turns on `dangerous-clean-slate`.** That option deletes
-  everything under `server-dir`, all hosted folders included. Never set it
-  in this repo's workflow.
+  everything under `server-dir`, every game folder included. Never set it in
+  this repo's workflow.

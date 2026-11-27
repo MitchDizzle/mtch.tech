@@ -1,5 +1,5 @@
 {
-  "_comment": "The games hub (/games/) lists these in order. url is where the game is played; project is its write-up on this site, if it has one; status is the card's tag; image is optional (16:9 crop). hosted is the repo that uploads the game into its own folder (url): this site never builds that folder, and the folder also needs a HOSTED_GAME line in src/.htaccess so returning players get new uploads. tools/check-hosted.js checks both; docs/hosting-other-repos.md has the setup.",
+  "_comment": "The games hub (/games/) lists these in order. url is where the game is played; project is its write-up on this site, if it has one; status is the card's tag; image is optional (16:9 crop). hosted is the game's own repo; the game lives in its own folder (url), which this site never builds, and the folder needs a HOSTED_GAME line in src/.htaccess so returning players get new uploads (tools/check-hosted.js checks both). deploy is the folder in that repo (ending in /) that this repo's workflow uploads there; without it the game is uploaded some other way (IT Dungeon, by hand). docs/hosting-other-repos.md has the setup.",
 
   "games": [
     {
@@ -15,6 +15,7 @@
       "title": "Conduit",
       "url": "/conduit/",
       "hosted": "MitchDizzle/Conduit",
+      "deploy": "public/",
       "status": "New",
       "description": "Join each pair of dots with a pipe and fill every square. Starts at 2×2 and grows a size every few levels. Touch or mouse."
     },
