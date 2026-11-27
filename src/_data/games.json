@@ -17,7 +17,8 @@
       "hosted": "MitchDizzle/Conduit",
       "deploy": "public/",
       "status": "New",
-      "description": "Join each pair of dots with a pipe and fill every square. Starts at 2×2 and grows a size every few levels. Touch or mouse."
+      "description": "Join each pair of dots with a pipe and fill every square. Starts at 2×2 and grows a size every few levels. Touch or mouse.",
+      "ref": "f0f0ca0db38a5b375c5af09bd32efb6bcc446ef7"
     },
     {
       "title": "Mitchtopia",

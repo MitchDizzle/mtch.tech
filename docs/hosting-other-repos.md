@@ -18,7 +18,8 @@ Each game is one entry in `src/_data/games.json`:
   "title": "Conduit",
   "url": "/conduit/",
   "hosted": "MitchDizzle/Conduit",
-  "deploy": "public/"
+  "deploy": "public/",
+  "ref": "ab3a0d0357dd996d968cade61124b6c9514d6373"
 }
 ```
 
@@ -28,23 +29,46 @@ Each game is one entry in `src/_data/games.json`:
 - `deploy` is the folder in that repo that gets uploaded, ending in `/`. Only
   files are copied; nothing from the game repo runs here. A game without
   `deploy` (IT Dungeon) is uploaded some other way.
+- `ref` is the game's commit that's live. Nothing else in the game repo
+  matters until `ref` moves to it.
 
-## When a game goes up
+## Releasing a game
 
-- **Every deploy of this site** uploads every game too. The upload only
-  sends files that changed, so an unchanged game costs a few seconds.
-- **By hand:** the Actions tab, "Build and Deploy", Run workflow. Type a
-  game's folder (`conduit`) to upload just that game; leave it empty for the
-  site and every game. Or from a terminal:
-  `gh workflow run deploy.yml -R MitchDizzle/mtch.tech -f game=conduit`
+Push the game's repo, then point mtch.tech at it:
 
-A push to a game repo doesn't upload anything by itself: that would need a
-key in the game repo.
+```powershell
+node tools/release-game.js conduit            # newest commit on the game's main
+node tools/release-game.js conduit 1a2b3c4    # or a given commit or tag
+git commit -am "Release Conduit 1a2b3c4: <what changed>"
+git push
+```
+
+That's the whole release, and a cheap one. The deploy starts with a short
+`plan` job (`tools/plan-deploy.js`) that compares the push with the commit
+before it:
+
+| The push changed | Site build | Games uploaded |
+| --- | --- | --- |
+| Only a game's `ref` | skipped | that game |
+| Site files (and no `ref`) | yes | none |
+| Both | yes | the games whose `ref` moved |
+| Only docs, `*.md`, `.claude/` | no run at all | none |
+
+A game upload fetches one commit of its repo and sends only the files that
+changed, so it takes seconds.
+
+By hand: the Actions tab, "Build and Deploy", Run workflow. Type a game's
+folder (`conduit`) to upload just that game at its `ref`; leave it empty for
+the site and every game.
+
+A push to a game repo uploads nothing by itself, and that's on purpose: the
+game repo has no keys, and what's live only changes when mtch.tech says so.
 
 ## Adding a new one
 
 1. Make the game's repo public, with the playable files in one folder.
-2. Add its entry to `src/_data/games.json`, as above.
+2. Add its entry to `src/_data/games.json`, as above, then
+   `node tools/release-game.js <folder>` to fill in `ref`.
 3. Add a `SetEnvIf Request_URI "^/<folder>/" HOSTED_GAME` line to
    `src/.htaccess`, so returning players get new uploads instead of a
    year-old cache.

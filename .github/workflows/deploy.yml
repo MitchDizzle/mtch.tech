@@ -17,7 +17,7 @@ on:
       - 'docs/**'
       - 'stream-control/**'
   # "Run workflow" on the Actions tab. Name a game's folder (conduit) to
-  # upload just that game from its repo; leave it empty for everything.
+  # upload just that game; leave it empty for the site and every game.
   workflow_dispatch:
     inputs:
       game:
@@ -35,8 +35,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # What this run uploads, so a push only pays for what it changed: the site
+  # only when something but a game's "ref" changed, and only the games whose
+  # entry in src/_data/games.json changed. Releasing a game is a push that
+  # moves its ref (tools/release-game.js); that skips the site build.
+  # tools/plan-deploy.js has the rules.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.plan.outputs.site }}
+      games: ${{ steps.plan.outputs.games }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            src/_data/games.json
+            tools/plan-deploy.js
+          sparse-checkout-cone-mode: false
+      - id: plan
+        run: node tools/plan-deploy.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          ONLY: ${{ inputs.game }}
+          REPO: ${{ github.repository }}
+
   build-and-deploy:
-    if: inputs.game == '' || inputs.game == null
+    needs: plan
+    if: needs.plan.outputs.site == 'true'
     runs-on: ubuntu-latest
 
     # The subdomain's folder on the host, for the forward step at the end.
@@ -96,63 +124,29 @@ jobs:
           server-dir: ${{ env.FTP_ITDUNGEON_DIR }}
           local-dir: ./forwards/itdungeon/
 
-  # Games in their own repos (src/_data/games.json entries with "hosted" and
-  # "deploy") are uploaded from here, with this repo's FTP secrets, so the
-  # game repos need none. Each goes into its own folder (its url), with its
-  # own sync list, so it never touches the site or another game. Only public
-  # repos can be fetched; a private one is skipped with a notice.
-  # docs/hosting-other-repos.md has the setup.
-  list-games:
-    runs-on: ubuntu-latest
-    outputs:
-      games: ${{ steps.list.outputs.games }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: src/_data/games.json
-          sparse-checkout-cone-mode: false
-      - id: list
-        env:
-          ONLY: ${{ inputs.game }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node -e '
-            const { games } = require("./src/_data/games.json");
-            const only = process.env.ONLY || "";
-            const out = games
-              .filter((g) => g.hosted && g.deploy)
-              .map((g) => ({ repo: g.hosted, folder: g.url.replace(/^\/|\/$/g, ""), dir: g.deploy }))
-              .filter((g) => !only || g.folder === only);
-            if (only && !out.length) { console.log(`::error::No game with folder "${only}" and a deploy entry`); process.exit(1); }
-            require("fs").writeFileSync("games.json", JSON.stringify(out));
-          '
-          ok='[]'
-          for row in $(jq -c '.[]' games.json); do
-            repo=$(jq -r .repo <<<"$row")
-            if gh api "repos/$repo" --silent 2>/dev/null; then
-              ok=$(jq -c --argjson r "$row" '. + [$r]' <<<"$ok")
-            else
-              echo "::notice::$repo is private (or missing), so it wasn't uploaded. Make it public to deploy it from here."
-            fi
-          done
-          echo "games=$ok" >> "$GITHUB_OUTPUT"
-          echo "$ok"
-
+  # Games in their own repos (src/_data/games.json entries with "hosted",
+  # "deploy" and "ref") are uploaded from here, with this repo's FTP secrets,
+  # so the game repos need none. Each goes into its own folder (its url), with
+  # its own sync list, so it never touches the site or another game. Only
+  # public repos can be fetched. docs/hosting-other-repos.md has the setup.
   deploy-games:
-    needs: list-games
-    if: needs.list-games.outputs.games != '[]'
+    needs: plan
+    if: needs.plan.outputs.games != '[]' && needs.plan.outputs.games != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        game: ${{ fromJSON(needs.list-games.outputs.games) }}
+        game: ${{ fromJSON(needs.plan.outputs.games) }}
     name: deploy /${{ matrix.game.folder }}/
     steps:
-      # Only files are copied: nothing from the game repo runs here.
+      # The commit games.json names, one commit deep. Only files are copied:
+      # nothing from the game repo runs here.
       - uses: actions/checkout@v4
         with:
           repository: ${{ matrix.game.repo }}
+          ref: ${{ matrix.game.ref }}
           path: game
+          persist-credentials: false
 
       - name: Upload to /${{ matrix.game.folder }}/
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
