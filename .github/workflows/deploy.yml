@@ -57,6 +57,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Other repos upload into their own folders here (the games with a
+      # "hosted" repo in src/_data/games.json). The upload below only deletes
+      # files it put there itself, so those folders are safe as long as this
+      # site never builds a page at the same path. This stops the deploy if it
+      # does. docs/hosting-other-repos.md has the whole setup.
+      - name: Keep out of the hosted folders
+        run: node tools/check-hosted.js
+
       - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

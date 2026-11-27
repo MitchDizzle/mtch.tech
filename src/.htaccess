@@ -160,9 +160,11 @@ ErrorDocument 404 /404.html
 # Hosted games (their own folders, uploaded apart from this site) load their
 # files without a ?v= hash, so a year-long immutable cache would keep returning
 # players on the old build after an upload. Their files revalidate instead
-# (a 304 when nothing changed). Add a game's folder here when it's hosted.
+# (a 304 when nothing changed). Add a game's folder here when it's hosted
+# (tools/check-hosted.js stops the deploy if one is missing).
 <IfModule mod_setenvif.c>
   SetEnvIf Request_URI "^/itdungeon/" HOSTED_GAME
+  SetEnvIf Request_URI "^/conduit/" HOSTED_GAME
 </IfModule>
 
 # ---------------------------------------------------------------------------

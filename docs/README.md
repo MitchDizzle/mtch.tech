@@ -15,6 +15,7 @@ Current branch: `reimagined`. Main is the old iteration and is being largely scr
 | [03-static-mode.md](03-static-mode.md) | The non-game version - partly superseded by 08 |
 | [08-static-site.md](08-static-site.md) | Confirmed static design: panel component, fantasy UI, sections |
 | [09-background.md](09-background.md) | Planned galaxy/sunset sky, complexity tiers, perf constraints |
+| [hosting-other-repos.md](hosting-other-repos.md) | Repos that deploy into folders here (games): one-command secrets, why the site deploy can't wipe them |
 
 > **Genre pivot in progress.** Docs 02, 04, and the asset list describe the
 > superseded side-scrolling street. See
