@@ -384,6 +384,16 @@
   font-size: 0.85rem;
 }
 
+/* Labelled tabs (tabLabels in the macro): for a panel whose job is
+   navigation, like the homepage. Centred, with the text beside each icon. */
+.panel__header--nav > .panel__tabs--labelled:only-child {
+  margin-inline: auto;
+}
+
+.panel__tabs--labelled .panel__tab {
+  padding-inline: 0.8rem;
+}
+
 /* Narrow screens: tabs get the full width of the row and the title shrinks
    rather than the tabs wrapping under it. */
 @media (max-width: 34rem) {
@@ -391,12 +401,25 @@
     gap: 0.5rem;
   }
 
-  .panel__tab {
+  .panel__tab,
+  .panel__tabs--labelled .panel__tab {
     padding-inline: 0.55rem;
   }
 
   .panel__title {
     font-size: 0.95rem;
+  }
+
+  /* Four labels don't fit a phone. Back to icons; the text stays for
+     screen readers. */
+  .panel__tabs--labelled .panel__tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -590,26 +613,164 @@
 }
 
 /* --------------------------------------------------------------------------
-   Fantasy border - swap-in point
-   Uncomment once the Kenney symbols are extracted. Corners stay fixed and
-   edges repeat; do NOT scale the whole border SVG uniformly or the corner
-   ornaments squash.
+   Fantasy frame
+
+   A nine-slice frame from the Kenney sheet: corners stay fixed, edges
+   stretch. scripts/frame.js redraws the chosen style with thin lines, cuts
+   the pieces and writes them into the generated block below;
+   `npm run frame -- panel_border_NNN` swaps style.
+
+   It is a CSS mask on ::after, painted with --panel-frame-color, so it takes
+   its colour from the panel and every tone retints it with no extra files.
+   It sits inside the panel's border box, so the clip-path opening reveals
+   it with everything else and the window speed is unchanged.
+
+   No mask support, or forced colours: the plain border above stays.
    -------------------------------------------------------------------------- */
 
-/*
 :root {
-  --panel-border-width: 24px;
+  /* One source pixel of the frame. At 2px the corner ornament is 32px, clear
+     of the panel titles, and the 2px lines land on whole pixels so they stay
+     crisp. */
+  --frame-px: 2px;
+  --panel-frame-color: rgb(222 180 132 / 0.8);
 }
 
-.panel {
-  border-style: solid;
-  border-image-source: url("/assets/ui/border-panel.svg");
-  border-image-slice: 24 fill;
-  border-image-repeat: round;
-  border-image-width: 1;
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  .panel {
+    --panel-radius: 0;
+    /* The transparent border is the part of the frame outside its edge line.
+       The surface starts at the line, so nothing shows outside the frame. */
+    --panel-border-width: calc(var(--frame-outset) * var(--frame-px));
+    --frame-corner: calc(var(--frame-slice) * var(--frame-px));
+    /* Edges run this far from each end. Pixel-art frames tuck a little under
+       the corners to hide seams; thin-line frames butt up exactly. */
+    --frame-tuck: calc((var(--frame-slice) - var(--frame-overlap)) * var(--frame-px));
+    /* Side padding that keeps text and buttons clear of the corner
+       ornament, with a small gap. */
+    --frame-clear: calc(var(--frame-reach) * var(--frame-px) - var(--panel-border-width) + 0.5rem);
+    --panel-padding: max(1.25rem, var(--frame-clear));
+    border-color: transparent;
+    background-clip: padding-box;
+  }
+
+  .panel--page     { --panel-padding: max(1.75rem, var(--frame-clear)); }
+  .panel--dialogue { --panel-padding: 1rem max(1.25rem, var(--frame-clear)); }
+  /* Toasts are short, so their last line also has to clear the diamond at
+     the bottom centre. */
+  .panel--toast {
+    --panel-padding: 0.75rem max(1rem, var(--frame-clear))
+      max(0.75rem, calc(var(--frame-mid-depth) * var(--frame-px) - var(--panel-border-width) + 0.5rem));
+  }
+
+  /* Dialogue boxes and toasts use two-value padding, which their headers
+     and banners expand differently, so spell out the sides here. The top
+     and bottom values are the ones they had before the frame. */
+  .panel--dialogue .panel__header,
+  .panel--toast .panel__header {
+    padding-inline: max(1rem, var(--frame-clear));
+  }
+  .panel--dialogue .panel__banner {
+    padding: 0.5rem max(1rem, var(--frame-clear)) 1.25rem;
+  }
+  .panel--toast .panel__banner {
+    padding: 0.5rem max(1rem, var(--frame-clear)) 1rem;
+  }
+
+  .panel::after {
+    content: "";
+    position: absolute;
+    /* Absolute children start at the padding box; reach back over the
+       border so the knobs land on the panel's outer corners. */
+    inset: calc(var(--panel-border-width) * -1);
+    pointer-events: none;
+    background: var(--panel-frame-color);
+
+    /* Twelve layers: four corners; the top and bottom edges in two halves
+       each, stopping short of the centre; the two sides; and the centre
+       diamonds on the top and bottom. Edge pieces stretch to fit. */
+    --frame-run: calc(50% - var(--frame-tuck) - var(--frame-gap) * var(--frame-px));
+    --frame-side: calc(100% - 2 * var(--frame-tuck));
+    --frame-mid: calc(2 * var(--frame-gap) * var(--frame-px));
+    --frame-images:
+      var(--frame-tl), var(--frame-tr), var(--frame-bl), var(--frame-br),
+      var(--frame-top), var(--frame-top), var(--frame-bottom), var(--frame-bottom),
+      var(--frame-left), var(--frame-right),
+      var(--frame-mid-top), var(--frame-mid-bottom);
+    --frame-positions:
+      left top, right top, left bottom, right bottom,
+      left var(--frame-tuck) top 0, right var(--frame-tuck) top 0,
+      left var(--frame-tuck) bottom 0, right var(--frame-tuck) bottom 0,
+      left center, right center,
+      center top, center bottom;
+    --frame-sizes:
+      var(--frame-corner) var(--frame-corner), var(--frame-corner) var(--frame-corner),
+      var(--frame-corner) var(--frame-corner), var(--frame-corner) var(--frame-corner),
+      var(--frame-run) var(--frame-corner), var(--frame-run) var(--frame-corner),
+      var(--frame-run) var(--frame-corner), var(--frame-run) var(--frame-corner),
+      var(--frame-corner) var(--frame-side), var(--frame-corner) var(--frame-side),
+      var(--frame-mid) var(--frame-corner), var(--frame-mid) var(--frame-corner);
+
+    -webkit-mask-image: var(--frame-images);
+    mask-image: var(--frame-images);
+    -webkit-mask-position: var(--frame-positions);
+    mask-position: var(--frame-positions);
+    -webkit-mask-size: var(--frame-sizes);
+    mask-size: var(--frame-sizes);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  /* The opening line matches the frame's edge line. */
+  .panel__edge {
+    height: calc(var(--frame-line) * var(--frame-px));
+  }
+
+  /* The banner's accent hairline would run through the top-left knob and
+     double the left edge. The frame now carries the tone colour instead. */
+  .panel__banner::before {
+    display: none;
+  }
+
+  /* Tones retint the frame in their own accent. */
+  .panel--notice  { --panel-frame-color: rgb(126 178 235 / 0.8); }
+  .panel--warning { --panel-frame-color: rgb(232 198 106 / 0.8); }
+  .panel--danger  { --panel-frame-color: rgb(232 119 106 / 0.85); }
+  .panel--success { --panel-frame-color: rgb(126 226 168 / 0.8); }
+  .panel--quest   { --panel-frame-color: rgb(186 154 236 / 0.8); }
 }
 
-@media (max-width: 30rem) {
-  :root { --panel-border-width: 12px; }
+/* High contrast: system colours would erase the mask's paint, so fall back
+   to a real border the browser can recolour. */
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+
+  .panel::after {
+    display: none;
+  }
 }
-*/
+
+/* frame:generated:start -- written by scripts/frame.js (npm run frame). Do not edit by hand.
+   Style: panel_border_031 from fantasy-ui-borders.svg (Kenney, CC0), redrawn with 1-source-pixel lines. */
+:root {
+  --frame-slice: 16;    /* corner size, in source pixels */
+  --frame-outset: 0.5;   /* source pixels outside the edge line */
+  --frame-line: 1;     /* edge line thickness, in source pixels */
+  --frame-overlap: 0;  /* source pixels each edge tucks under a corner */
+  --frame-reach: 12;   /* source pixels the corner ornament reaches in */
+  --frame-gap: 4;     /* source pixels from the centre to where the long edges stop */
+  --frame-mid-depth: 6; /* source pixels the centre diamonds reach in */
+  --frame-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 -24 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 8 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 8 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -24 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 8 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -8 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 -8 16 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='nonzero' d='M-23.5 -23.5L-16.5 -23.5L-16.5 -22.5L-23.5 -22.5ZM-13.5 -23.5L13.5 -23.5L13.5 -22.5L-13.5 -22.5ZM16.5 -23.5L23.5 -23.5L23.5 -22.5L16.5 -22.5ZM-23.5 -17.5L-12.5 -17.5L-12.5 -16.5L-23.5 -16.5ZM12.5 -17.5L23.5 -17.5L23.5 -16.5L12.5 -16.5ZM-23.5 -13.5L-16.5 -13.5L-16.5 -12.5L-23.5 -12.5ZM16.5 -13.5L23.5 -13.5L23.5 -12.5L16.5 -12.5ZM-23.5 12.5L-16.5 12.5L-16.5 13.5L-23.5 13.5ZM16.5 12.5L23.5 12.5L23.5 13.5L16.5 13.5ZM-23.5 16.5L-12.5 16.5L-12.5 17.5L-23.5 17.5ZM12.5 16.5L23.5 16.5L23.5 17.5L12.5 17.5ZM-23.5 22.5L-16.5 22.5L-16.5 23.5L-23.5 23.5ZM-13.5 22.5L13.5 22.5L13.5 23.5L-13.5 23.5ZM16.5 22.5L23.5 22.5L23.5 23.5L16.5 23.5ZM-23.5 -23.5L-22.5 -23.5L-22.5 -16.5L-23.5 -16.5ZM-23.5 -13.5L-22.5 -13.5L-22.5 13.5L-23.5 13.5ZM-23.5 16.5L-22.5 16.5L-22.5 23.5L-23.5 23.5ZM-17.5 -23.5L-16.5 -23.5L-16.5 -12.5L-17.5 -12.5ZM-17.5 12.5L-16.5 12.5L-16.5 23.5L-17.5 23.5ZM-13.5 -23.5L-12.5 -23.5L-12.5 -16.5L-13.5 -16.5ZM-13.5 16.5L-12.5 16.5L-12.5 23.5L-13.5 23.5ZM12.5 -23.5L13.5 -23.5L13.5 -16.5L12.5 -16.5ZM12.5 16.5L13.5 16.5L13.5 23.5L12.5 23.5ZM16.5 -23.5L17.5 -23.5L17.5 -12.5L16.5 -12.5ZM16.5 12.5L17.5 12.5L17.5 23.5L16.5 23.5ZM22.5 -23.5L23.5 -23.5L23.5 -16.5L22.5 -16.5ZM22.5 -13.5L23.5 -13.5L23.5 13.5L22.5 13.5ZM22.5 16.5L23.5 16.5L23.5 23.5L22.5 23.5ZM-14 -14L-12 -14L-12 -12L-14 -12ZM12 -14L14 -14L14 -12L12 -12ZM-14 12L-12 12L-12 14L-14 14ZM12 12L14 12L14 14L12 14ZM-13.5 -21L13.5 -21L13.5 -20.5L-13.5 -20.5ZM-13.5 20.5L13.5 20.5L13.5 21L-13.5 21ZM-21 -13.5L-20.5 -13.5L-20.5 13.5L-21 13.5ZM20.5 -13.5L21 -13.5L21 13.5L20.5 13.5Z'/%3E%3C/svg%3E");
+  --frame-mid-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 0 8 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='evenodd' d='M0 0L3 3L0 6L-3 3ZM0 1.061L-1.939 3L0 4.939L1.939 3ZM0 2.25L0.75 3L0 3.75L-0.75 3Z'/%3E%3C/svg%3E");
+  --frame-mid-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 0 8 16' preserveAspectRatio='none' shape-rendering='geometricPrecision'%3E%3Cpath fill-rule='evenodd' d='M0 10L3 13L0 16L-3 13ZM0 11.061L-1.939 13L0 14.939L1.939 13ZM0 12.25L0.75 13L0 13.75L-0.75 13Z'/%3E%3C/svg%3E");
+}
+/* frame:generated:end */

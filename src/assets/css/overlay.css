@@ -193,7 +193,7 @@ html, body {
 
 .ov-lower .panel__title { font-size: 26px; }
 .ov-lower .panel__subtitle { font-size: 16px; }
-.ov-lower .panel__body { padding: 16px 22px; }
+.ov-lower .panel__body { padding: 16px max(22px, var(--frame-clear, 0px)); }
 .ov-lower .panel__banner { font-size: 13px; }
 
 /* Corner status strip - clock and socials. */

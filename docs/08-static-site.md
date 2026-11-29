@@ -165,11 +165,14 @@ is good - it scales freely and stays small.
 
 One-time work needed:
 
-- [ ] Visually identify which symbol is which border style
-- [ ] Record the mapping in `docs/assets/ui-border-map.md`
-- [ ] Extract the two or three borders actually being used into standalone SVGs
-      with their own viewBoxes, rather than shipping the whole 134 KB sheet
-- [ ] Confirm licence attribution requirements and add them to the site footer
+- [x] Visually identify which symbol is which border style (the groups have
+      readable ids such as `panel_border_008`)
+- [x] Record the mapping in `docs/assets/ui-border-map.md`
+- [x] Extract the border actually used, rather than shipping the whole 134 KB
+      sheet. `npm run frame` cuts it into `panel.css` as nine-slice mask pieces
+      (a mask instead of `border-image`, so tones can recolour it)
+- [x] Confirm licence attribution requirements and add them to the site footer
+      (CC0; credited on /credits/)
 
 ## Sections
 

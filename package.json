@@ -5,7 +5,8 @@
   "scripts": {
     "start": "eleventy --serve",
     "clean": "node -e \"require('fs').rmSync('_site',{recursive:true,force:true})\"",
-    "build": "npm run clean && eleventy"
+    "build": "npm run clean && eleventy",
+    "frame": "node scripts/frame.js"
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.0.0",
