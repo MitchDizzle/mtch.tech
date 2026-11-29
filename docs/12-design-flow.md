@@ -4,6 +4,8 @@ Confirmed September 12, 2026. These preferences supersede earlier gallery layout
 
 - Mitchtopia is a personal site. Keep the SVG title card and the compact fantasy-panel design.
 - Keep existing window animation speed. The homepage entrance timing was shortened separately.
+- Panel frame (November 29, 2026): Kenney `panel_border_031` with thin lines, a fine inner line along each edge, and a small diamond at the top and bottom centre. Corners stay at their current size. The frame is flair, not blocky; keep its lines skinny. Details in [assets/ui-border-map.md](assets/ui-border-map.md).
+- Homepage panel (November 29, 2026): no visible title. Its navigation tabs are centred and show text labels (Home, About, Projects, Contact) on wider screens; phones show the icons.
 - Project pages start with the project title and the author's introduction. Do not force a hero image, slideshow, publication date, or category ahead of the writing.
 - The `image` field supplies the listing thumbnail. The author chooses inline image and slideshow placement in Markdown.
 - Insert a slideshow using `{% projectGallery %}` on a separate line. Sandbox places it in its Media section.
