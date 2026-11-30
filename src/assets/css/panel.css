@@ -385,13 +385,20 @@
 }
 
 /* Labelled tabs (tabLabels in the macro): for a panel whose job is
-   navigation, like the homepage. Centred, with the text beside each icon. */
+   navigation, like the homepage. Centred, words instead of icons. Icons and
+   words together don't fit five tabs in the 30rem homepage panel (486px of
+   tabs in 416px); words alone take about 362px, so a sixth tab would need
+   another look. */
 .panel__header--nav > .panel__tabs--labelled:only-child {
   margin-inline: auto;
 }
 
 .panel__tabs--labelled .panel__tab {
-  padding-inline: 0.8rem;
+  padding-inline: 0.85rem;
+}
+
+.panel__tabs--labelled .panel__tab-icon {
+  display: none;
 }
 
 /* Narrow screens: tabs get the full width of the row and the title shrinks
@@ -410,8 +417,12 @@
     font-size: 0.95rem;
   }
 
-  /* Four labels don't fit a phone. Back to icons; the text stays for
+  /* Five labels don't fit a phone. Back to icons; the text stays for
      screen readers. */
+  .panel__tabs--labelled .panel__tab-icon {
+    display: block;
+  }
+
   .panel__tabs--labelled .panel__tab-label {
     position: absolute;
     width: 1px;
